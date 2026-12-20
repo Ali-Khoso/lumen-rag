@@ -1,0 +1,21 @@
+{"q": "How many days can I work remotely each week?", "doc": "01-remote-work-policy.md", "must": ["three"]}
+{"q": "What is the home office stipend?", "doc": "01-remote-work-policy.md", "must": ["600"]}
+{"q": "Can I work from another country?", "doc": "01-remote-work-policy.md", "must": ["20"]}
+{"q": "What are the core hours for remote staff?", "doc": "01-remote-work-policy.md", "must": ["10:00"]}
+{"q": "What should I do if I get a phishing email?", "doc": "02-security-handbook.md", "must": ["one hour"]}
+{"q": "How long must passwords be?", "doc": "02-security-handbook.md", "must": ["16"]}
+{"q": "How is restricted data encrypted?", "doc": "02-security-handbook.md", "must": ["AES-256"]}
+{"q": "When does the probation period end?", "doc": "03-onboarding-guide.md", "must": ["90"]}
+{"q": "How much is the yearly learning budget?", "doc": "03-onboarding-guide.md", "must": ["1,200"]}
+{"q": "How many days of annual leave do I get?", "doc": "04-leave-and-benefits.md", "must": ["25"]}
+{"q": "Do I need a doctor's note for sick leave?", "doc": "04-leave-and-benefits.md", "must": ["three"]}
+{"q": "How long is parental leave for primary caregivers?", "doc": "04-leave-and-benefits.md", "must": ["20 weeks"]}
+{"q": "How much does the Business plan cost?", "doc": "05-product-faq.md", "must": ["15"]}
+{"q": "Where does Beacon store data?", "doc": "05-product-faq.md", "must": ["European Union"]}
+{"q": "How fast is priority support for Business customers?", "doc": "05-product-faq.md", "must": ["four hour"]}
+{"q": "whats the stipend for internet", "doc": "01-remote-work-policy.md", "must": ["40"]}
+{"q": "unused leave days carry over", "doc": "04-leave-and-benefits.md", "must": ["five"]}
+{"q": "Who is the CEO of Northwind Studio?", "doc": null}
+{"q": "What is the capital of Australia?", "doc": null}
+{"q": "How do I configure Kubernetes autoscaling?", "doc": null}
+{"q": "What is the company's stock option vesting schedule?", "doc": null}

@@ -1,0 +1,12 @@
+# One-click deploy on Render (free plan, offline mode, SQLite on ephemeral disk)
+services:
+  - type: web
+    name: lumen-rag
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - { key: PYTHON_VERSION, value: "3.12.7" }
+      - { key: DATA_DIR, value: /tmp/lumen }
