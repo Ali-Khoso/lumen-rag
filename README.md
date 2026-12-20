@@ -127,6 +127,7 @@ pytest -q                     # 26 tests: units, API, security, failure modes
 python -m app.evaluate        # retrieval quality gates
 TEST_DATABASE_URL=postgresql://lumen:lumen@localhost:5432/lumen pytest tests/test_pgvector.py
 python demo/record.py http://localhost:8000   # re-record the demo video (empty library, Playwright + ffmpeg)
+python demo/narrate.py                        # add the voice-over (offline Festival voice)
 ```
 
 CI (`.github/workflows/ci.yml`) runs the tests, a real pgvector service container, the quality gate, and a Docker build.
