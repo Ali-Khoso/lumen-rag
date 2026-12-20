@@ -2,7 +2,9 @@
 
 Ask questions about your own documents and get **cited answers that stream live**, or an honest *"I couldn't find that"* when the documents don't cover it. Built with **FastAPI**, hybrid retrieval, token budgeting, an evaluation suite that gates CI, and an Apple-style UI.
 
-https://github.com/Ali-Khoso/lumen-rag/raw/main/demo/lumen-rag-demo.mp4
+[![Watch the 30-second demo (with voice-over)](docs/demo-poster.png)](demo/lumen-rag-demo.mp4)
+
+▶ **Click the image to watch the 30-second demo** (voice-over included).
 
 <p align="center">
   <img src="docs/screenshot-light.png" width="49%" alt="Lumen in light mode">
