@@ -33,6 +33,8 @@ class Settings:
     history_budget: int           # max tokens of chat history sent to the model
     max_upload_mb: int
     rate_limit_per_min: int
+    price_in_per_mtok: float      # optional, for cost estimates in /metrics
+    price_out_per_mtok: float
     min_confidence: float         # below this the app abstains instead of answering
 
 
@@ -65,5 +67,7 @@ def load_settings() -> Settings:
         history_budget=_int("HISTORY_BUDGET", 400),
         max_upload_mb=_int("MAX_UPLOAD_MB", 5),
         rate_limit_per_min=_int("RATE_LIMIT_PER_MIN", 60),
+        price_in_per_mtok=_float("PRICE_IN_PER_MTOK", 0.0),
+        price_out_per_mtok=_float("PRICE_OUT_PER_MTOK", 0.0),
         min_confidence=_float("MIN_CONFIDENCE", 0.35),
     )

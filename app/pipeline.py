@@ -11,6 +11,7 @@ from .chunking import chunk_text
 from .config import Settings
 from .context import build_prompt
 from .embeddings import make_embedder
+from .metrics import Metrics
 from .llm import ABSTAIN, ExtractiveGenerator, make_generator, verify_citations
 from .rerank import make_reranker
 from .retrieval import Retriever
@@ -51,7 +52,7 @@ class Engine:
         self.retriever = Retriever(self.store, self.embedder, settings.top_k, make_reranker(settings.reranker))
         self.generator = make_generator(settings.llm_provider, settings.llm_model)
         self.fallback = ExtractiveGenerator()
-        self.metrics = {"questions": 0, "abstained": 0, "degraded": 0, "ingested": 0}
+        self.metrics = Metrics(settings.price_in_per_mtok, settings.price_out_per_mtok)
 
     # ---- ingestion -------------------------------------------------------------------------
     def ingest(self, name: str, content: str, owner: str = PUBLIC) -> tuple[Document, bool]:
@@ -62,7 +63,7 @@ class Engine:
         vectors = self.embedder.embed([c.heading + "\n" + c.text for c in chunks])
         doc, created = self.store.add_document(name, content, chunks, vectors, owner)
         if created:
-            self.metrics["ingested"] += 1
+            self.metrics.record_ingest()
         return doc, created
 
     # ---- question answering ----------------------------------------------------------------
@@ -74,7 +75,6 @@ class Engine:
 
     def answer_events(self, question: str, history: list[dict], owner: str = PUBLIC) -> Iterator[tuple[str, dict]]:
         t0 = time.perf_counter()
-        self.metrics["questions"] += 1
         yield "status", {"stage": "retrieving"}
         ret = self.retriever.retrieve(self._retrieval_query(question, history), owner=owner)
         grounded = bool(ret.chunks) and ret.confidence >= self.s.min_confidence
@@ -89,7 +89,6 @@ class Engine:
 
         text, degraded, model = "", False, self.generator.name
         if not grounded:
-            self.metrics["abstained"] += 1
             text = ABSTAIN
             yield "token", {"t": text}
         else:
@@ -101,7 +100,6 @@ class Engine:
             except Exception as e:  # provider outage, rate limit, bad key: degrade gracefully
                 log.warning("generator failed, falling back: %s", type(e).__name__)
                 degraded, model = True, self.fallback.name
-                self.metrics["degraded"] += 1
                 text = ""
                 yield "reset", {}
                 for delta in self.fallback.stream(question, prompt, ret.index, ret.query_terms):
@@ -114,6 +112,9 @@ class Engine:
             "q=%r grounded=%s conf=%.2f chunks=%d model=%s ms=%d",
             redact(question)[:120], grounded, ret.confidence, len(prompt.used_chunks), model, (t1 - t0) * 1000,
         )
+        tokens = {**prompt.tokens, "answer": count_tokens(clean)}
+        self.metrics.record_question(grounded=grounded, degraded=degraded, model=model, tokens=tokens,
+                                     total_ms=(t1 - t0) * 1000, retrieval_ms=(t_ret - t0) * 1000)
         yield "done", {
             "answer": clean.strip(),
             "cited": cited,
@@ -121,7 +122,7 @@ class Engine:
             "degraded": degraded,
             "model": model,
             "confidence": ret.confidence,
-            "tokens": {**prompt.tokens, "answer": count_tokens(clean)},
+            "tokens": tokens,
             "latency_ms": {"retrieval": round((t_ret - t0) * 1000), "total": round((t1 - t0) * 1000)},
         }
 

@@ -10,12 +10,13 @@ import uuid
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .auth import hash_password, load_secret, make_token, read_token, valid_email, verify_password
 from .config import Settings, load_settings
+from .feedback import FeedbackLog
 from .pipeline import Engine, IngestError, extract_text
 from .store import PUBLIC
 
@@ -36,6 +37,16 @@ class ChatRequest(BaseModel):
 class TextDoc(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=10, max_length=2_000_000)
+
+
+class Feedback(BaseModel):
+    rating: str = Field(pattern="^(up|down)$")
+    question: str = Field(max_length=1000)
+    answer: str = Field(max_length=4000)
+    comment: str = Field(default="", max_length=1000)
+    grounded: bool = True
+    confidence: float = 0.0
+    model: str = ""
 
 
 class Credentials(BaseModel):
@@ -70,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     s = settings or load_settings()
     engine = Engine(s)
     limiter = RateLimiter(s.rate_limit_per_min)
+    feedback_log = FeedbackLog(s.data_dir / "feedback.db")
     secret = load_secret(s.data_dir) if s.auth_mode == "accounts" else b""
     app = FastAPI(title="Lumen RAG", version="1.0.0", description="Production-style retrieval-augmented generation API")
     app.state.engine = engine
@@ -215,13 +227,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return StreamingResponse(gen(), media_type="text/event-stream", headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
 
+    @app.post("/api/feedback", status_code=201)
+    def give_feedback(body: Feedback, request: Request, e: Engine = Depends(dep)):
+        feedback_log.add(owner_of(request), body.rating, body.question, body.answer, body.comment, body.grounded, body.confidence, body.model)
+        e.metrics.record_feedback(body.rating)
+        return {"ok": True}
+
+    @app.get("/api/feedback/summary")
+    def feedback_summary(request: Request):
+        return feedback_log.summary(owner_of(request))
+
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus(request: Request, e: Engine = Depends(dep)):
+        if s.api_key and not secrets.compare_digest(request.headers.get("authorization", ""), f"Bearer {s.api_key}"):
+            raise HTTPException(401, "Missing or invalid API key.")
+        return PlainTextResponse(e.metrics.prometheus(), media_type="text/plain; version=0.0.4")
+
     @app.get("/api/status")
     def status(request: Request, e: Engine = Depends(dep)):
         docs = e.store.list_documents(owner_of(request))
         return {
             "generator": e.generator.name, "embedder": e.embedder.name,
             "store": type(e.store).__name__, "documents": len(docs),
-            "chunks": sum(d.chunks for d in docs), "metrics": e.metrics,
+            "chunks": sum(d.chunks for d in docs), "metrics": e.metrics.snapshot(),
             "auth_required": bool(s.api_key),
         }
 

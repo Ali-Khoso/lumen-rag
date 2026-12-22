@@ -21,6 +21,8 @@
     doc: "M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5",
     trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
     info: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z",
+    up: "M7 10v11M7 10l4-7a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.6 21H7",
+    down: "M17 14V3M17 14l-4 7a2 2 0 0 1-2-2v-4H5a2 2 0 0 1-2-2.3l1.4-7A2 2 0 0 1 6.4 3H17",
   };
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -231,6 +233,14 @@
         `${finished.latency_ms.total} ms`, finished.degraded ? "Fallback engine" : finished.model];
       metaEl.replaceChildren(...bits.map((b) => (typeof b === "string" ? el("span", {}, b) : b)));
       if (finished.grounded) metaEl.append(el("button", { onclick: () => navigator.clipboard?.writeText(clean).then(() => toast("Copied")) }, "Copy"));
+      const rate = (rating) => el("button", { class: "rate", "aria-label": rating === "up" ? "Good answer" : "Bad answer", title: rating === "up" ? "Good answer" : "Bad answer",
+        onclick: async () => {
+          group.replaceChildren(el("span", { class: "thanks" }, "Thanks for the feedback"));
+          await api("/api/feedback", { method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ rating, question, answer: clean, grounded: finished.grounded, confidence: finished.confidence, model: finished.model }) });
+        } }, svg(ICON[rating]));
+      const group = el("span", { class: "fb", role: "group", "aria-label": "Rate this answer" }, rate("up"), rate("down"));
+      metaEl.append(group);
       if (sources.length && finished.grounded) {
         srcWrap.replaceChildren(el("div", { class: "sources-title" }, `Sources (${cited.length} cited of ${sources.length})`), ...sources.map((s) => renderSource(s, cited)));
         srcWrap.hidden = false;
