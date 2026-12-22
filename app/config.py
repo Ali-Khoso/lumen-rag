@@ -24,6 +24,7 @@ class Settings:
     embeddings: str               # hashing | openai
     embed_model: str
     embed_dim: int
+    reranker: str                 # feature | cross-encoder | none
     chunk_tokens: int
     chunk_overlap: int
     top_k: int
@@ -52,8 +53,9 @@ def load_settings() -> Settings:
         llm_provider=provider,
         llm_model=os.getenv("LLM_MODEL", default_model),
         embeddings=emb,
-        embed_model=os.getenv("EMBED_MODEL", "text-embedding-3-small"),
+        embed_model=os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5" if emb == "local" else "text-embedding-3-small"),
         embed_dim=_int("EMBED_DIM", 1536 if emb == "openai" else 1024),
+        reranker=os.getenv("RERANKER", "feature").lower(),
         chunk_tokens=_int("CHUNK_TOKENS", 180),
         chunk_overlap=_int("CHUNK_OVERLAP", 30),
         top_k=_int("TOP_K", 5),

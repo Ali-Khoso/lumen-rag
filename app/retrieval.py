@@ -1,5 +1,5 @@
-"""Hybrid retrieval: dense vectors + BM25, fused with Reciprocal Rank Fusion, diversified with MMR,
-and scored for grounding so the app can abstain instead of guessing."""
+"""Hybrid retrieval: dense vectors + BM25 (both synonym-aware), fused with Reciprocal Rank Fusion, reranked,
+diversified with MMR, and scored for grounding so the app can abstain instead of guessing."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,9 @@ from dataclasses import dataclass
 import numpy as np
 
 from .embeddings import Embedder
+from .rerank import Reranker
 from .store import Chunk, Store
+from .synonyms import expand, synonyms_of
 from .text import idf, terms
 
 
@@ -43,14 +45,17 @@ class BM25Index:
                     s[i] += w * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * self.len[i] / self.avg))
         return s
 
-    def coverage(self, query_terms: list[str], idx: int) -> float:
+    def covers(self, term: str, idx: int, synonyms: bool = True) -> bool:
+        tf = self.tf[idx]
+        return term in tf or (synonyms and any(s in tf for s in synonyms_of(term)))
+
+    def coverage(self, query_terms: list[str], idx: int, synonyms: bool = True) -> float:
         """Share of the query's information (idf-weighted) found in chunk idx."""
         qs = set(query_terms)
         total = sum(self.term_idf(t) for t in qs)
         if total == 0:
             return 0.0
-        hit = sum(self.term_idf(t) for t in qs if t in self.tf[idx])
-        return hit / total
+        return sum(self.term_idf(t) for t in qs if self.covers(t, idx, synonyms)) / total
 
 
 @dataclass
@@ -62,12 +67,12 @@ class Retrieval:
 
 
 class Retriever:
-    def __init__(self, store: Store, embedder: Embedder, k: int = 5):
+    def __init__(self, store: Store, embedder: Embedder, k: int = 5, reranker: Reranker | None = None, use_synonyms: bool = True):
         self.store, self.embedder, self.k = store, embedder, k
+        self.reranker, self.use_synonyms = reranker, use_synonyms
         self._bm25: BM25Index | None = None
         self._bm25_ver = -1
         self._by_id: dict[str, int] = {}
-        self._vecs: dict[str, np.ndarray] = {}
 
     def _index(self) -> BM25Index:
         if self._bm25 is None or self._bm25_ver != self.store.version():
@@ -76,20 +81,23 @@ class Retriever:
             self._bm25_ver = self.store.version()
         return self._bm25
 
-    def retrieve(self, query: str, k: int | None = None) -> Retrieval:
+    def retrieve(self, query: str, k: int | None = None, mode: str = "hybrid") -> Retrieval:
+        """mode: hybrid (default) | bm25 | dense — the single-signal modes exist for benchmarking."""
         k = k or self.k
         idx = self._index()
         qt = terms(query)
         if not idx.chunks or not qt:
             return Retrieval([], 0.0, qt, idx)
+        extra = expand(qt) if self.use_synonyms else []
 
-        qvec = self.embedder.embed([query])[0]
-        dense = self.store.search_dense(qvec, 20)
+        dense: list[tuple[str, float]] = []
+        if mode in ("hybrid", "dense"):
+            qvec = self.embedder.embed([query + (" " + " ".join(extra) if extra else "")])[0]
+            dense = self.store.search_dense(qvec, 20)
         dense_score = dict(dense)
-        bm = idx.scores(qt)
-        bm_order = [int(i) for i in np.argsort(-bm)[:20] if bm[i] > 0]
+        bm = idx.scores(qt) + (0.6 * idx.scores(extra) if extra else 0)
+        bm_order = [int(i) for i in np.argsort(-bm)[:20] if bm[i] > 0] if mode in ("hybrid", "bm25") else []
 
-        # Reciprocal Rank Fusion
         fused: dict[str, float] = {}
         for rank, (cid, _) in enumerate(dense):
             fused[cid] = fused.get(cid, 0) + 1 / (60 + rank)
@@ -97,19 +105,29 @@ class Retriever:
             cid = idx.chunks[i].id
             fused[cid] = fused.get(cid, 0) + 1 / (60 + rank)
         ranked = sorted(fused, key=fused.get, reverse=True)[:12]
+        cand = [idx.chunks[self._by_id[c]] for c in ranked if c in self._by_id]
+        if not cand:
+            return Retrieval([], 0.0, qt, idx)
+
+        # second stage: rerank the shortlist, blended with the first-stage fusion score
+        top = max(fused[c.id] for c in cand)
+        rel = {c.id: fused[c.id] / top for c in cand}
+        rr: dict[str, float] = {}
+        if self.reranker and mode == "hybrid":
+            for c, r in zip(cand, self.reranker.score(query, qt, cand)):
+                rr[c.id] = r
+                rel[c.id] = 0.4 * rel[c.id] + 0.6 * r
 
         # MMR keeps the final context diverse (no near-duplicate chunks)
-        cand = [idx.chunks[self._by_id[c]] for c in ranked if c in self._by_id]
-        vecs = self.embedder.embed([c.text for c in cand]) if cand else np.zeros((0, 1))
+        vecs = self.embedder.embed([c.text for c in cand])
         chosen: list[int] = []
-        while cand and len(chosen) < min(k, len(cand)):
+        while len(chosen) < min(k, len(cand)):
             best, best_val = -1, -math.inf
             for j in range(len(cand)):
                 if j in chosen:
                     continue
-                rel = fused[cand[j].id] * 60
                 red = max((float(vecs[j] @ vecs[c]) for c in chosen), default=0.0)
-                val = 0.75 * rel - 0.25 * red
+                val = 0.75 * rel[cand[j].id] - 0.25 * red
                 if val > best_val:
                     best, best_val = j, val
             chosen.append(best)
@@ -121,15 +139,15 @@ class Retriever:
             c.scores = {
                 "dense": round(dense_score.get(c.id, 0.0), 4),
                 "bm25": round(float(bm[i]) / bm_max, 4),
-                "coverage": round(idx.coverage(qt, i), 4),
+                "coverage": round(idx.coverage(qt, i, self.use_synonyms), 4),
+                "rerank": round(rr.get(c.id, 0.0), 4),
                 "fused": round(fused[c.id] * 60 / 2, 4),
             }
         # relevance floor: don't hand the model (or the user) passages that barely touch the question
-        best = max((c.scores["coverage"] for c in out), default=0.0)
-        kept = [c for c in out if c.scores["coverage"] >= max(0.15, 0.4 * best)]
+        best_cov = max((c.scores["coverage"] for c in out), default=0.0)
+        kept = [c for c in out if c.scores["coverage"] >= max(0.15, 0.4 * best_cov)]
         out = kept or out[:1]
-        confidence = self._confidence(out)
-        return Retrieval(out, confidence, qt, idx)
+        return Retrieval(out, self._confidence(out), qt, idx)
 
     @staticmethod
     def _confidence(chunks: list[Chunk]) -> float:

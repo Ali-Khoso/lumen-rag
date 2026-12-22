@@ -2,7 +2,7 @@
 
 `HashingEmbedder` is the zero-dependency default: signed feature hashing over stemmed terms, bigrams and
 character trigrams. It needs no network or API key, so the app runs anywhere, and it is a lexical-leaning model.
-Set EMBEDDINGS=openai for true semantic vectors.
+Set EMBEDDINGS=openai or EMBEDDINGS=local for true semantic vectors.
 """
 from __future__ import annotations
 
@@ -80,7 +80,23 @@ class OpenAIEmbedder:
         return arr
 
 
+class LocalEmbedder:
+    """Runs a sentence-transformers model on this machine (pip install -r requirements-local.txt)."""
+
+    def __init__(self, model: str):
+        from sentence_transformers import SentenceTransformer
+
+        self.name = f"local:{model}"
+        self._m = SentenceTransformer(model)
+        self.dim = int(self._m.get_sentence_embedding_dimension())
+
+    def embed(self, texts: list[str]) -> np.ndarray:
+        return np.asarray(self._m.encode(texts, normalize_embeddings=True, batch_size=32), dtype=np.float32)
+
+
 def make_embedder(kind: str, dim: int, model: str) -> Embedder:
+    if kind == "local":
+        return LocalEmbedder(model)
     if kind == "openai":
         return OpenAIEmbedder(model, dim)
     return HashingEmbedder(dim)

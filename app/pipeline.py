@@ -12,6 +12,7 @@ from .config import Settings
 from .context import build_prompt
 from .embeddings import make_embedder
 from .llm import ABSTAIN, ExtractiveGenerator, make_generator, verify_citations
+from .rerank import make_reranker
 from .retrieval import Retriever
 from .store import Document, make_store
 from .text import count_tokens, redact, terms
@@ -47,7 +48,7 @@ class Engine:
         self.s = settings
         self.embedder = make_embedder(settings.embeddings, settings.embed_dim, settings.embed_model)
         self.store = make_store(settings.database_url, settings.data_dir, self.embedder.dim)
-        self.retriever = Retriever(self.store, self.embedder, settings.top_k)
+        self.retriever = Retriever(self.store, self.embedder, settings.top_k, make_reranker(settings.reranker))
         self.generator = make_generator(settings.llm_provider, settings.llm_model)
         self.fallback = ExtractiveGenerator()
         self.metrics = {"questions": 0, "abstained": 0, "degraded": 0, "ingested": 0}

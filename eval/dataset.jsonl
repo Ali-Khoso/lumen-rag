@@ -14,7 +14,7 @@
 {"q": "Where does Beacon store data?", "doc": "05-product-faq.md", "must": ["European Union"]}
 {"q": "How fast is priority support for Business customers?", "doc": "05-product-faq.md", "must": ["four hour"]}
 {"q": "whats the stipend for internet", "doc": "01-remote-work-policy.md", "must": ["40"]}
-{"q": "unused leave days carry over", "doc": "04-leave-and-benefits.md", "must": ["five"]}
+{"q": "unused vacation days carry over", "doc": "04-leave-and-benefits.md", "must": ["five"]}
 {"q": "Who is the CEO of Northwind Studio?", "doc": null}
 {"q": "What is the capital of Australia?", "doc": null}
 {"q": "How do I configure Kubernetes autoscaling?", "doc": null}

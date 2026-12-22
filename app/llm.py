@@ -11,6 +11,7 @@ import httpx
 
 from .context import Prompt
 from .retrieval import BM25Index
+from .synonyms import expand
 from .text import sentences, terms
 
 CITE = re.compile(r"\[(\d+)\]")
@@ -28,12 +29,13 @@ class ExtractiveGenerator:
     def stream(self, question: str, prompt: Prompt, index: BM25Index, query_terms: list[str]) -> Iterator[str]:
         scored: list[tuple[float, int, int, str]] = []
         qs = set(query_terms)
+        syn = set(expand(query_terms))
         for n, chunk in enumerate(prompt.used_chunks, start=1):
             for pos, s in enumerate(sentences(chunk.text)):
                 st = set(terms(s))
                 if len(st) < 3:
                     continue
-                weight = sum(index.term_idf(t) for t in qs & st)
+                weight = sum(index.term_idf(t) for t in qs & st) + 0.6 * sum(index.term_idf(t) for t in syn & st) * 0.5
                 if weight > 0:
                     # prefer rank-1 chunks slightly, and sentences that are not too long
                     scored.append((weight / (1 + 0.04 * max(0, len(s.split()) - 30)) * (1 - 0.04 * (n - 1)), n, pos, s))
