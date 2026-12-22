@@ -32,7 +32,7 @@ docker compose up --build        # API on :8000, pgvector on the internal networ
 
 | Concern | What Lumen does |
 |---|---|
-| **Retrieval quality** | Hybrid search: dense vectors + BM25, merged with Reciprocal Rank Fusion, diversified with MMR, then a relevance floor so weak passages never reach the model |
+| **Retrieval quality** | Hybrid search: dense vectors + BM25, merged with Reciprocal Rank Fusion, re-ranked on term coverage, adjacency, proximity and headings, diversified with MMR, then a relevance floor so weak passages never reach the model. A built-in synonym lexicon (vacation ≈ leave ≈ PTO, salary ≈ pay) closes most of the vocabulary gap offline |
 | **Context windows** | `context.py` budgets tokens per prompt (system / history / retrieved context / question). Oldest history is dropped first; the last passage is truncated rather than discarded |
 | **Hallucination control** | Answers are grounded or refused: a coverage score (idf-weighted share of the question found in the best passage) must clear `MIN_CONFIDENCE`. Citations are verified server-side; markers pointing at non-existent sources are stripped |
 | **Prompt injection** | Retrieved text is wrapped in `<source>` tags and declared untrusted data in the system prompt; covered by a test |
@@ -40,7 +40,21 @@ docker compose up --build        # API on :8000, pgvector on the internal networ
 | **Security** | Optional bearer `API_KEY`, per-client rate limiting, upload size and type validation, PII/secret redaction in logs, no secrets in code |
 | **Evaluation** | `python -m app.evaluate` measures hit@5, MRR, answer correctness, citation correctness and abstention on a labelled set, and **fails CI below the gates** |
 | **Storage** | SQLite for zero-setup, Postgres + pgvector (HNSW, cosine) when `DATABASE_URL` is set. Same interface, tested against both |
-| **Observability** | Structured logs per question (grounded, confidence, chunks, model, ms), `/api/status` counters, `/healthz` and `/readyz` |
+| **Accounts** | `AUTH_MODE=accounts` adds sign-up and sign-in (PBKDF2-SHA256, signed 7-day tokens). Each user gets a private library, enforced in the SQL layer on both SQLite and pgvector, so one user can never retrieve another's passages |
+| **Observability** | Prometheus `/metrics` (outcomes, latency histograms, token totals, estimated cost), structured logs per question, `/api/status`, `/healthz`, `/readyz` |
+| **Feedback loop** | Thumbs up/down under every answer, stored with PII redacted; `/api/feedback/summary` lists recent downvotes to turn into eval questions |
+| **Verifiable answers** | Each cited source card highlights the exact sentence the answer relied on, found by matching each claim to the source sentence it shares the most content words with. Works for paraphrasing LLMs as well as the extractive engine |
+
+### Retrieval benchmark (48 questions over 8 documents)
+
+| Setup | hit@1 | MRR | answers when it should | refuses when it should |
+|---|---|---|---|---|
+| BM25 only | 98% | 0.97 | 72% | 88% |
+| Dense only (hashing) | 92% | 0.95 | 82% | 88% |
+| Hybrid (RRF) | 92% | 0.95 | 82% | 88% |
+| **Lumen (full)** | **98%** | **0.98** | **92%** | 88% |
+
+12 of the 40 answerable questions are paraphrases, synonyms or typos, which is where the plain keyword search loses most. Details and regeneration command: [`docs/benchmark.md`](docs/benchmark.md). The one miss on unanswerable questions is documented: "How many employees does the company have?" uses only words that appear in the corpus, so a keyword-based confidence score cannot tell that the number is absent.
 
 ### Evaluation (21 questions over 5 documents, offline engine)
 
@@ -87,6 +101,10 @@ Browser (static/)  ──SSE──▶  FastAPI (app/main.py)
 | `POST` | `/api/documents/text` | Add raw text |
 | `GET` `DELETE` | `/api/documents/{id}` | Read / remove |
 | `POST` | `/api/samples` | Load the bundled sample library |
+| `POST` | `/api/auth/signup` `/api/auth/login` | Accounts mode: returns a token. `GET /api/auth/me` for the current user |
+| `POST` | `/api/feedback` | Rate an answer (`up` / `down`, optional comment) |
+| `GET` | `/api/feedback/summary` | Counts, satisfaction, recent downvotes |
+| `GET` | `/metrics` | Prometheus text format (needs `API_KEY` if set) |
 | `GET` | `/api/status` | Engine, store, counters |
 
 Interactive docs at `/docs`.
@@ -102,7 +120,10 @@ curl -s localhost:8000/api/chat -H 'content-type: application/json' \
 |---|---|---|
 | `LLM_PROVIDER` | auto (`anthropic` / `openai` if a key is set, else `extractive`) | |
 | `LLM_MODEL` | provider default | |
-| `EMBEDDINGS` | `hashing` | `openai` for semantic vectors |
+| `EMBEDDINGS` | `hashing` | `openai` or `local` (sentence-transformers, `pip install -r requirements-local.txt`) for semantic vectors |
+| `RERANKER` | `feature` | `cross-encoder` (needs the local requirements) or `none` |
+| `AUTH_MODE` | `none` | `accounts` for per-user libraries; set `SECRET_KEY` so tokens survive restarts and multiple workers |
+| `PRICE_IN_PER_MTOK` / `PRICE_OUT_PER_MTOK` | 0 | model prices, so `/metrics` can estimate spend |
 | `DATABASE_URL` | – | enables pgvector |
 | `API_KEY` | – | protects `/api/*` |
 | `CHUNK_TOKENS` / `CHUNK_OVERLAP` | 180 / 30 | |
@@ -125,19 +146,20 @@ Designed to Apple's Human Interface Guidelines and classic usability heuristics:
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q                     # 26 tests: units, API, security, failure modes
+pytest -q                     # 50 tests (52 with Postgres): units, API, accounts, retrieval, benchmark, metrics, evidence
 python -m app.evaluate        # retrieval quality gates
+python -m app.benchmark       # compare retrieval setups, rewrites docs/benchmark.md
 TEST_DATABASE_URL=postgresql://lumen:lumen@localhost:5432/lumen pytest tests/test_pgvector.py
 python demo/record.py http://localhost:8000   # re-record the demo video (empty library, Playwright + ffmpeg)
 python demo/narrate.py                        # add the voice-over (offline Festival voice)
 ```
 
-CI (`.github/workflows/ci.yml`) runs the tests, a real pgvector service container, the quality gate, and a Docker build.
+CI (`.github/workflows/ci.yml`) runs the tests, a real pgvector service container, the quality gate, the benchmark, and a Docker build.
 
 ## Known limitations
 
-- The offline embedder is **lexical-leaning**: it handles stemming, typos and word order, but not true synonyms ("vacation" ≠ "leave"). Use `EMBEDDINGS=openai` for semantic matching.
-- The confidence gate is tuned on the sample library; re-tune `MIN_CONFIDENCE` with your own eval set. Questions that only match a company name can still sneak through.
+- The offline embedder is **lexical-leaning**. Synonyms are covered by a hand-written lexicon (`app/synonyms.py`), which helps on common office vocabulary but is not real semantics. Use `EMBEDDINGS=openai` or `local` for that. The local embedder and cross-encoder reranker are implemented but not exercised by the test suite, because the models need a download.
+- The confidence gate is tuned on the sample library; re-tune `MIN_CONFIDENCE` with your own eval set. Questions whose words all exist in the corpus but whose answer does not (see the benchmark note) can still sneak through.
 - The rate limiter and BM25 index live in process memory. Behind several workers, use a shared limiter (e.g. Redis) and rebuild the index per worker.
 - The Anthropic and OpenAI generators are small and follow the public streaming APIs, but were not exercised against the live services in this repo's tests.
 
