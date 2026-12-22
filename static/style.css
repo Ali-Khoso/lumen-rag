@@ -198,6 +198,26 @@ dialog h2 { margin: 0 0 6px; font-size: 20px; } dialog p { margin: 0 0 16px; col
 dialog input { width: 100%; min-height: 44px; border-radius: 12px; border: .5px solid var(--sep); background: var(--fill); padding: 0 14px; }
 .dialog-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
 
+/* ---------- accounts ---------- */
+.account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 4px 0 10px; border-top: .5px solid var(--sep); }
+.account-email { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#auth-dialog { width: min(92vw, 400px); padding: 30px 28px 26px; text-align: center; }
+#auth-dialog[open] { animation: rise .5s var(--ease) both; }
+.auth-icon { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(160deg, #5ac8fa, #0a84ff 55%, #5e5ce6); box-shadow: 0 8px 24px rgba(10, 132, 255, .35); }
+.auth-icon svg { width: 34px; height: 34px; }
+#auth-dialog h2 { font-size: 24px; letter-spacing: -0.03em; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; margin: 4px 0 18px; background: var(--fill); border-radius: 11px; }
+.segmented button { min-height: 36px; border: 0; border-radius: 9px; background: none; color: var(--text); font-weight: 500; font-size: 14px; transition: background .2s, box-shadow .2s; }
+.segmented button[aria-selected="true"] { background: var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.field { display: block; text-align: left; margin-bottom: 12px; }
+.field span { display: block; font-size: 12.5px; font-weight: 500; color: var(--text-2); margin: 0 4px 5px; }
+.field input { width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid transparent; background: var(--fill); padding: 0 14px; font-size: 16px; transition: border-color .2s, background .2s; }
+.field input:focus { outline: none; border-color: var(--blue-fill); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue-fill) 30%, transparent); }
+.form-error { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 59, 48, .12); color: #c4001a; font-size: 14px; text-align: left; }
+@media (prefers-color-scheme: dark) { .form-error { color: #ff6b6b; } }
+.btn.wide { width: 100%; min-height: 48px; font-size: 16px; }
+.btn[disabled] { opacity: .6; cursor: progress; }
+
 /* ---------- motion ---------- */
 @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
 @keyframes grow { from { transform: scaleX(0); } }

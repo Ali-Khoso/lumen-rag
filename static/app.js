@@ -24,7 +24,7 @@
   };
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const state = { history: [], docs: [], busy: false, abort: null, apiKey: sessionStorage.getItem("lumen-key") || "" };
+  const state = { history: [], docs: [], busy: false, abort: null, apiKey: sessionStorage.getItem("lumen-key") || "", auth: "none", token: sessionStorage.getItem("lumen-token") || "", email: sessionStorage.getItem("lumen-email") || "" };
   const ui = {
     list: $("#doc-list"), empty: $("#side-empty"), thread: $("#thread"), hero: $("#hero"), conv: $("#conversation"),
     input: $("#composer-input"), send: $("#send"), stop: $("#stop"), form: $("#composer"), sugg: $("#suggestions"),
@@ -34,14 +34,53 @@
   // ---------- API ----------
   async function api(path, opts = {}) {
     const headers = { ...(opts.headers || {}) };
-    if (state.apiKey) headers.authorization = `Bearer ${state.apiKey}`;
+    const credential = state.auth === "accounts" ? state.token : state.apiKey;
+    if (credential) headers.authorization = `Bearer ${credential}`;
     const res = await fetch(path, { ...opts, headers });
-    if (res.status === 401) {
-      await askKey();
+    if (res.status === 401 && !path.startsWith("/api/auth/")) {
+      if (state.auth === "accounts") { await showAuth(); await loadDocs(); } else await askKey();
       return api(path, opts);
     }
     return res;
   }
+  // ---------- accounts ----------
+  function setSession(token, email) {
+    state.token = token; state.email = email;
+    sessionStorage.setItem("lumen-token", token); sessionStorage.setItem("lumen-email", email);
+    $("#account-email").textContent = email; $("#account").hidden = !email;
+  }
+  function showAuth() {
+    return new Promise((resolve) => {
+      const dlg = $("#auth-dialog"), form = $("#auth-form"), err = $("#auth-error"), submit = $("#auth-submit");
+      if (dlg.open) return resolve();
+      let mode = "in";
+      const setMode = (m) => {
+        mode = m;
+        $("#tab-in").setAttribute("aria-selected", m === "in"); $("#tab-up").setAttribute("aria-selected", m === "up");
+        $("#auth-title").textContent = m === "in" ? "Sign in to Lumen" : "Create your account";
+        $("#auth-pass").autocomplete = m === "in" ? "current-password" : "new-password";
+        submit.textContent = m === "in" ? "Sign in" : "Create account"; err.hidden = true;
+      };
+      $("#tab-in").onclick = () => setMode("in"); $("#tab-up").onclick = () => setMode("up");
+      dlg.addEventListener("cancel", (e) => e.preventDefault()); // sign-in is required, Esc must not dismiss it
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const email = $("#auth-email").value.trim(), password = $("#auth-pass").value;
+        if (!email || password.length < 8) { err.textContent = "Enter your email and a password of at least 8 characters."; err.hidden = false; return; }
+        submit.disabled = true;
+        try {
+          const res = await fetch(`/api/auth/${mode === "in" ? "login" : "signup"}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(typeof j.detail === "string" ? j.detail : "Check your email and password (8+ characters).");
+          setSession(j.token, j.email); $("#auth-pass").value = ""; dlg.close(); resolve();
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; $("#auth-pass").focus(); }
+        finally { submit.disabled = false; }
+      };
+      setMode("in"); dlg.showModal(); $("#auth-email").focus();
+    });
+  }
+  $("#signout").addEventListener("click", () => { setSession("", ""); state.history = []; location.reload(); });
+
   function askKey() {
     return new Promise((resolve) => {
       const d = $("#key-dialog");
@@ -268,6 +307,12 @@
   // demo hook used by the video recorder and tests
   window.__lumen = { ask, loadDocs, state };
 
-  loadDocs().catch((e) => toast("Couldn’t reach the server. Check that it is running.", { error: true, ms: 9000 }));
+  (async () => {
+    try {
+      state.auth = (await fetch("/api/config").then((r) => r.json())).auth;
+      if (state.auth === "accounts") { if (state.email) { $("#account-email").textContent = state.email; $("#account").hidden = false; } else await showAuth(); }
+      await loadDocs();
+    } catch (e) { toast("Couldn’t reach the server. Check that it is running.", { error: true, ms: 9000 }); }
+  })();
   ui.input.focus();
 })();

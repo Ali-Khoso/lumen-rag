@@ -14,7 +14,7 @@ from .embeddings import make_embedder
 from .llm import ABSTAIN, ExtractiveGenerator, make_generator, verify_citations
 from .rerank import make_reranker
 from .retrieval import Retriever
-from .store import Document, make_store
+from .store import PUBLIC, Document, make_store
 from .text import count_tokens, redact, terms
 
 log = logging.getLogger("lumen")
@@ -54,13 +54,13 @@ class Engine:
         self.metrics = {"questions": 0, "abstained": 0, "degraded": 0, "ingested": 0}
 
     # ---- ingestion -------------------------------------------------------------------------
-    def ingest(self, name: str, content: str) -> tuple[Document, bool]:
+    def ingest(self, name: str, content: str, owner: str = PUBLIC) -> tuple[Document, bool]:
         content = re.sub(r"[ \t]+\n", "\n", content.replace("\x00", "")).strip()
         if len(terms(content)) < 5:
             raise IngestError("This document has no readable text.")
         chunks = chunk_text(content, self.s.chunk_tokens, self.s.chunk_overlap)
         vectors = self.embedder.embed([c.heading + "\n" + c.text for c in chunks])
-        doc, created = self.store.add_document(name, content, chunks, vectors)
+        doc, created = self.store.add_document(name, content, chunks, vectors, owner)
         if created:
             self.metrics["ingested"] += 1
         return doc, created
@@ -72,11 +72,11 @@ class Engine:
             return prev[-1] + " " + question
         return question
 
-    def answer_events(self, question: str, history: list[dict]) -> Iterator[tuple[str, dict]]:
+    def answer_events(self, question: str, history: list[dict], owner: str = PUBLIC) -> Iterator[tuple[str, dict]]:
         t0 = time.perf_counter()
         self.metrics["questions"] += 1
         yield "status", {"stage": "retrieving"}
-        ret = self.retriever.retrieve(self._retrieval_query(question, history))
+        ret = self.retriever.retrieve(self._retrieval_query(question, history), owner=owner)
         grounded = bool(ret.chunks) and ret.confidence >= self.s.min_confidence
         t_ret = time.perf_counter()
 
@@ -125,9 +125,9 @@ class Engine:
             "latency_ms": {"retrieval": round((t_ret - t0) * 1000), "total": round((t1 - t0) * 1000)},
         }
 
-    def answer(self, question: str, history: list[dict] | None = None) -> dict:
+    def answer(self, question: str, history: list[dict] | None = None, owner: str = PUBLIC) -> dict:
         done, sources = {}, []
-        for ev, data in self.answer_events(question, history or []):
+        for ev, data in self.answer_events(question, history or [], owner):
             if ev == "sources":
                 sources = data["sources"]
             elif ev == "done":

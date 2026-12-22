@@ -10,7 +10,7 @@ import numpy as np
 
 from .embeddings import Embedder
 from .rerank import Reranker
-from .store import Chunk, Store
+from .store import PUBLIC, Chunk, Store
 from .synonyms import expand, synonyms_of
 from .text import idf, terms
 
@@ -70,21 +70,21 @@ class Retriever:
     def __init__(self, store: Store, embedder: Embedder, k: int = 5, reranker: Reranker | None = None, use_synonyms: bool = True):
         self.store, self.embedder, self.k = store, embedder, k
         self.reranker, self.use_synonyms = reranker, use_synonyms
-        self._bm25: BM25Index | None = None
-        self._bm25_ver = -1
-        self._by_id: dict[str, int] = {}
+        self._indexes: dict[str, tuple[int, BM25Index, dict[str, int]]] = {}
 
-    def _index(self) -> BM25Index:
-        if self._bm25 is None or self._bm25_ver != self.store.version():
-            self._bm25 = BM25Index(self.store.all_chunks())
-            self._by_id = {c.id: i for i, c in enumerate(self._bm25.chunks)}
-            self._bm25_ver = self.store.version()
-        return self._bm25
+    def _index(self, owner: str) -> tuple[BM25Index, dict[str, int]]:
+        """One BM25 index per library, rebuilt only when the store changes."""
+        cached = self._indexes.get(owner)
+        if cached is None or cached[0] != self.store.version():
+            idx = BM25Index(self.store.all_chunks(owner))
+            cached = (self.store.version(), idx, {c.id: i for i, c in enumerate(idx.chunks)})
+            self._indexes[owner] = cached
+        return cached[1], cached[2]
 
-    def retrieve(self, query: str, k: int | None = None, mode: str = "hybrid") -> Retrieval:
+    def retrieve(self, query: str, k: int | None = None, mode: str = "hybrid", owner: str = PUBLIC) -> Retrieval:
         """mode: hybrid (default) | bm25 | dense — the single-signal modes exist for benchmarking."""
         k = k or self.k
-        idx = self._index()
+        idx, by_id = self._index(owner)
         qt = terms(query)
         if not idx.chunks or not qt:
             return Retrieval([], 0.0, qt, idx)
@@ -93,7 +93,7 @@ class Retriever:
         dense: list[tuple[str, float]] = []
         if mode in ("hybrid", "dense"):
             qvec = self.embedder.embed([query + (" " + " ".join(extra) if extra else "")])[0]
-            dense = self.store.search_dense(qvec, 20)
+            dense = self.store.search_dense(qvec, 20, owner)
         dense_score = dict(dense)
         bm = idx.scores(qt) + (0.6 * idx.scores(extra) if extra else 0)
         bm_order = [int(i) for i in np.argsort(-bm)[:20] if bm[i] > 0] if mode in ("hybrid", "bm25") else []
@@ -105,7 +105,7 @@ class Retriever:
             cid = idx.chunks[i].id
             fused[cid] = fused.get(cid, 0) + 1 / (60 + rank)
         ranked = sorted(fused, key=fused.get, reverse=True)[:12]
-        cand = [idx.chunks[self._by_id[c]] for c in ranked if c in self._by_id]
+        cand = [idx.chunks[by_id[c]] for c in ranked if c in by_id]
         if not cand:
             return Retrieval([], 0.0, qt, idx)
 
@@ -135,7 +135,7 @@ class Retriever:
 
         bm_max = float(bm.max()) or 1.0
         for c in out:
-            i = self._by_id[c.id]
+            i = by_id[c.id]
             c.scores = {
                 "dense": round(dense_score.get(c.id, 0.0), 4),
                 "bm25": round(float(bm[i]) / bm_max, 4),

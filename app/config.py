@@ -19,6 +19,7 @@ class Settings:
     data_dir: Path
     database_url: str | None      # postgresql://... enables the pgvector store
     api_key: str | None           # if set, /api/* requires "Authorization: Bearer <key>"
+    auth_mode: str                # none | accounts (sign-up / sign-in, one private library per user)
     llm_provider: str             # extractive | anthropic | openai
     llm_model: str
     embeddings: str               # hashing | openai
@@ -50,6 +51,7 @@ def load_settings() -> Settings:
         data_dir=Path(os.getenv("DATA_DIR", "data")),
         database_url=os.getenv("DATABASE_URL") or None,
         api_key=os.getenv("API_KEY") or None,
+        auth_mode=os.getenv("AUTH_MODE", "none").lower(),
         llm_provider=provider,
         llm_model=os.getenv("LLM_MODEL", default_model),
         embeddings=emb,
