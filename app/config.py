@@ -63,5 +63,5 @@ def load_settings() -> Settings:
         history_budget=_int("HISTORY_BUDGET", 400),
         max_upload_mb=_int("MAX_UPLOAD_MB", 5),
         rate_limit_per_min=_int("RATE_LIMIT_PER_MIN", 60),
-        min_confidence=_float("MIN_CONFIDENCE", 0.47),
+        min_confidence=_float("MIN_CONFIDENCE", 0.35),
     )

@@ -107,7 +107,7 @@ curl -s localhost:8000/api/chat -H 'content-type: application/json' \
 | `API_KEY` | – | protects `/api/*` |
 | `CHUNK_TOKENS` / `CHUNK_OVERLAP` | 180 / 30 | |
 | `TOP_K` / `CONTEXT_BUDGET` | 5 / 1400 | passages / tokens |
-| `MIN_CONFIDENCE` | 0.47 | abstain below this |
+| `MIN_CONFIDENCE` | 0.35 | abstain below this |
 | `RATE_LIMIT_PER_MIN` | 60 | per client |
 
 ## The UI

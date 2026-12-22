@@ -28,6 +28,8 @@ insurance coverage
 privacy confidentiality
 bug defect
 meeting call
+premium priority
+helpdesk support desk
 """.strip().splitlines()
 
 _GROUP_OF: dict[str, int] = {}

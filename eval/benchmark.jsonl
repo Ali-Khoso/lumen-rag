@@ -1,0 +1,48 @@
+{"q": "How far ahead must business trips be booked?", "doc": "06-expenses-and-travel.md"}
+{"q": "What is the hotel cap per night in London?", "doc": "06-expenses-and-travel.md"}
+{"q": "How much is the daily meal allowance when travelling?", "doc": "06-expenses-and-travel.md"}
+{"q": "Within how many days must expenses be submitted?", "doc": "06-expenses-and-travel.md"}
+{"q": "When does the monthly payroll run close?", "doc": "06-expenses-and-travel.md"}
+{"q": "Who can request a company card?", "doc": "06-expenses-and-travel.md"}
+{"q": "How many reviews does a pull request need before merging?", "doc": "07-engineering-practices.md"}
+{"q": "When are production deployments allowed?", "doc": "07-engineering-practices.md"}
+{"q": "How much is the on-call stipend per week?", "doc": "07-engineering-practices.md"}
+{"q": "How fast must the on-call engineer acknowledge an alert?", "doc": "07-engineering-practices.md"}
+{"q": "What test coverage must the main branch keep?", "doc": "07-engineering-practices.md"}
+{"q": "How often are laptops replaced?", "doc": "08-it-equipment-faq.md"}
+{"q": "Which laptops can I choose from?", "doc": "08-it-equipment-faq.md"}
+{"q": "What is the staff Wi-Fi called?", "doc": "08-it-equipment-faq.md"}
+{"q": "How much can I spend on supplies each year?", "doc": "08-it-equipment-faq.md"}
+{"q": "When is the VPN required?", "doc": "08-it-equipment-faq.md"}
+{"q": "How many days can I work remotely each week?", "doc": "01-remote-work-policy.md"}
+{"q": "What is the home office stipend?", "doc": "01-remote-work-policy.md"}
+{"q": "What are the core hours for remote staff?", "doc": "01-remote-work-policy.md"}
+{"q": "How long must passwords be?", "doc": "02-security-handbook.md"}
+{"q": "How is restricted data encrypted?", "doc": "02-security-handbook.md"}
+{"q": "How quickly must a lost device be reported?", "doc": "02-security-handbook.md"}
+{"q": "How much is the yearly learning budget?", "doc": "03-onboarding-guide.md"}
+{"q": "When does probation end?", "doc": "03-onboarding-guide.md"}
+{"q": "How many days of annual leave do I get?", "doc": "04-leave-and-benefits.md"}
+{"q": "How long is parental leave for secondary caregivers?", "doc": "04-leave-and-benefits.md"}
+{"q": "How much does the Team plan cost?", "doc": "05-product-faq.md"}
+{"q": "Where does Beacon store customer data?", "doc": "05-product-faq.md"}
+{"q": "what do I get for wfh equipment money", "doc": "01-remote-work-policy.md"}
+{"q": "is there compensation for my home internet", "doc": "01-remote-work-policy.md"}
+{"q": "can unused vacation days carry over", "doc": "04-leave-and-benefits.md"}
+{"q": "do I need a note from the doctor when ill", "doc": "04-leave-and-benefits.md"}
+{"q": "how do i report a scam email", "doc": "02-security-handbook.md"}
+{"q": "how many reviews before code is merged", "doc": "07-engineering-practices.md"}
+{"q": "who pays for a broken notebook", "doc": "08-it-equipment-faq.md"}
+{"q": "price of the business subscription", "doc": "05-product-faq.md"}
+{"q": "when will I be reimbursed for a trip", "doc": "06-expenses-and-travel.md"}
+{"q": "what happens if my manager is not available to approve a flight", "doc": "06-expenses-and-travel.md"}
+{"q": "pager duty pay", "doc": "07-engineering-practices.md"}
+{"q": "how fast is the helpdesk for premium customers", "doc": "05-product-faq.md"}
+{"q": "Who is the CEO of Northwind Studio?", "doc": null}
+{"q": "What is the capital of Australia?", "doc": null}
+{"q": "How do I configure Kubernetes autoscaling?", "doc": null}
+{"q": "What is the company's stock option vesting schedule?", "doc": null}
+{"q": "What is the recipe for sourdough bread?", "doc": null}
+{"q": "Which programming language is the Beacon backend written in?", "doc": null}
+{"q": "What is the dress code in the Lisbon office?", "doc": null}
+{"q": "How many employees does the company have?", "doc": null}

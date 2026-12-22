@@ -21,7 +21,7 @@ jobs:
         run: pytest -q tests/test_pgvector.py
         env: { TEST_DATABASE_URL: "postgresql://lumen:lumen@localhost:5432/lumen" }
       - name: Retrieval quality gate
-        run: python -m app.evaluate
+        run: python -m app.evaluate && python -m app.benchmark --no-write
   docker:
     runs-on: ubuntu-latest
     steps:

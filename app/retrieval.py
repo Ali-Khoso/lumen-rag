@@ -147,12 +147,17 @@ class Retriever:
         best_cov = max((c.scores["coverage"] for c in out), default=0.0)
         kept = [c for c in out if c.scores["coverage"] >= max(0.15, 0.4 * best_cov)]
         out = kept or out[:1]
-        return Retrieval(out, self._confidence(out), qt, idx)
+        return Retrieval(out, self._confidence(out, qt, idx), qt, idx)
 
-    @staticmethod
-    def _confidence(chunks: list[Chunk]) -> float:
-        """Grounding score in [0,1]: how much of the question the best chunk actually covers."""
+    def _confidence(self, chunks: list[Chunk], qt: list[str], idx: BM25Index) -> float:
+        """Grounding score in [0,1]: how much of the question the best chunk covers, discounted by the share of
+        the question made of words the whole corpus never mentions (e.g. 'CEO' in a handbook without one)."""
         if not chunks:
             return 0.0
         best = max(chunks, key=lambda c: c.scores["coverage"])
-        return round(0.8 * best.scores["coverage"] + 0.2 * min(1.0, max(best.scores["dense"], 0) / 0.5), 4)
+        base = 0.8 * best.scores["coverage"] + 0.2 * min(1.0, max(best.scores["dense"], 0) / 0.5)
+        qs = set(qt)
+        unseen = [t for t in qs if t not in idx.df and not (self.use_synonyms and any(s in idx.df for s in synonyms_of(t)))]
+        total = sum(idx.term_idf(t) for t in qs) or 1.0
+        share = sum(idx.max_idf for _ in unseen) / total
+        return round(base * (1 - 0.6 * share), 4)
