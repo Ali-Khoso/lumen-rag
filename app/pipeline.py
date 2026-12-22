@@ -11,6 +11,7 @@ from .chunking import chunk_text
 from .config import Settings
 from .context import build_prompt
 from .embeddings import make_embedder
+from .evidence import find_evidence
 from .metrics import Metrics
 from .llm import ABSTAIN, ExtractiveGenerator, make_generator, verify_citations
 from .rerank import make_reranker
@@ -118,6 +119,7 @@ class Engine:
         yield "done", {
             "answer": clean.strip(),
             "cited": cited,
+            "evidence": find_evidence(clean, sources) if grounded else {},
             "grounded": grounded,
             "degraded": degraded,
             "model": model,

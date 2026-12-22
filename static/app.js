@@ -181,15 +181,22 @@
     card.classList.add("pulse"); setTimeout(() => card.classList.remove("pulse"), 1400);
   }
 
-  function renderSource(s, cited) {
+  // wraps the supporting sentence in <mark> so readers can verify a claim at a glance
+  function highlight(text, ev) {
+    const i = ev ? text.indexOf(ev) : -1;
+    if (i < 0) return [text];
+    return [text.slice(0, i), el("mark", {}, ev), text.slice(i + ev.length)];
+  }
+  function renderSource(s, cited, evidence) {
     const pct = Math.round(Math.min(1, s.scores.coverage || 0) * 100);
     const isCited = cited.includes(s.n);
-    const card = el("div", { class: "src" + (cited.length && !isCited ? " dim" : ""), "data-n": s.n, style: `animation-delay:${(s.n - 1) * 90}ms` },
+    const late = evidence && s.text.indexOf(evidence) > 150;  // evidence beyond the 3-line preview starts expanded
+    const card = el("div", { class: "src" + (cited.length && !isCited ? " dim" : "") + (late ? " open" : ""), "data-n": s.n, style: `animation-delay:${(s.n - 1) * 90}ms` },
       el("div", { class: "src-head" }, el("span", { class: "src-n" }, s.n), el("span", { class: "src-title" }, s.doc), isCited ? el("span", { class: "src-badge" }, "Cited") : null),
       s.section ? el("div", { class: "src-section" }, s.section) : null,
-      el("p", { class: "src-text" }, s.text),
+      el("p", { class: "src-text" }, ...highlight(s.text, evidence)),
       el("div", { class: "src-foot" }, el("div", { class: "meter", role: "img", "aria-label": `Question coverage ${pct} percent` }, el("b", { style: `width:${pct}%` })), el("span", { class: "src-pct" }, `${pct}% match`),
-        el("button", { class: "src-toggle", "aria-expanded": "false", onclick: (e) => { const open = card.classList.toggle("open"); e.target.textContent = open ? "Show less" : "Show more"; e.target.setAttribute("aria-expanded", open); } }, "Show more")));
+        el("button", { class: "src-toggle", "aria-expanded": String(!!late), onclick: (e) => { const open = card.classList.toggle("open"); e.target.textContent = open ? "Show less" : "Show more"; e.target.setAttribute("aria-expanded", open); } }, late ? "Show less" : "Show more")));
     return card;
   }
 
@@ -242,7 +249,7 @@
       const group = el("span", { class: "fb", role: "group", "aria-label": "Rate this answer" }, rate("up"), rate("down"));
       metaEl.append(group);
       if (sources.length && finished.grounded) {
-        srcWrap.replaceChildren(el("div", { class: "sources-title" }, `Sources (${cited.length} cited of ${sources.length})`), ...sources.map((s) => renderSource(s, cited)));
+        srcWrap.replaceChildren(el("div", { class: "sources-title" }, `Sources (${cited.length} cited of ${sources.length})`), ...sources.map((s) => renderSource(s, cited, (finished.evidence || {})[s.n])));
         srcWrap.hidden = false;
       }
       setStage(stages, 3);
