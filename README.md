@@ -11,9 +11,25 @@ Ask questions about your own documents and get **cited answers that stream live*
   <img src="docs/screenshot-dark.png" width="49%" alt="Lumen in dark mode">
 </p>
 
-## Run it in 30 seconds
+## Download the project
+
+**Clone it with Git:**
 
 ```bash
+git clone https://github.com/Ali-Khoso/lumen-rag.git
+cd lumen-rag
+```
+
+**Or download it without Git:** click the green **Code** button at the top of this page, choose **Download ZIP**, extract it and open the `lumen-rag-main` folder.
+
+
+## Run it in 30 seconds
+
+You need Python 3.12 or newer. Run these inside the project folder:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn app.main:create_app --factory --port 8000
 # open http://localhost:8000 and click “Try with a sample library”
